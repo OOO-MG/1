@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <!-- 移动端必备 meta：viewport 确保自适应屏幕，禁止缩放让体验更像原生APP -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  
+  <!-- iOS Safari 专属：让网页可以全屏运行，像原生APP一样（添加到主屏幕后生效） -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  
+  <!-- 安卓/其他浏览器：也可以识别为Web App -->
+  <meta name="mobile-web-app-capable" content="yes">
+  
+  <!-- 简单的主屏图标（用emoji风格的SVG，避免外部图片） -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23ff3b6f'/%3E%3Ctext x='50' y='72' font-size='55' text-anchor='middle' fill='white' font-family='Arial'%3E🎵%3C/text%3E%3C/svg%3E">
+  
+  <title>🎧 听歌 · 随心听</title>
+  <style>
+    /* ----- 全局样式：所有代码都在一个文件里，不依赖任何外部库 ----- */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    }
+
+    body {
+      background: #0b0b0e;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      /* 舒适深色背景，保护眼睛 */
+    }
+
+    /* 主卡片 —— 整个APP的容器 */
+    .music-app {
+      max-width: 480px;
+      width: 100%;
+      background: rgba(22, 22, 28, 0.95);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 36px;
+      padding: 24px 20px 28px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.2s;
+      color: #f0f0f8;
+    }
+
+    /* 头部 */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding: 0 4px;
+    }
+    .app-header h1 {
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #ff9a9e, #fad0c4, #a18cd1);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      display: inline-block;
+    }
+    .header-icon {
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    /* 封面区域 —— 用纯CSS+emoji模拟，不依赖图片 */
+    .cover-art {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(145deg, #2a1e3c, #1a1a2e);
+      border-radius: 28px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 8px 12px rgba(0,0,0,0.4), 0 10px 20px rgba(0,0,0,0.5);
+      border: 1px solid rgba(255, 215, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    .cover-emoji {
+      font-size: 100px;
+      filter: drop-shadow(0 8px 12px #00000050);
+      margin-bottom: 8px;
+    }
+    .cover-text {
+      font-size: 14px;
+      opacity: 0.7;
+      letter-spacing: 2px;
+      background: rgba(255,255,255,0.08);
+      padding: 6px 18px;
+      border-radius: 40px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* 歌曲信息 */
+    .song-info {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .song-title {
+      font-size: 22px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 8px;
+    }
+    .song-artist {
+      font-size: 16px;
+      color: #b0b0c8;
+      margin-top: 4px;
+      font-weight: 400;
+    }
+
+    /* 进度条区域 */
+    .progress-container {
+      margin-bottom: 12px;
+    }
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #a0a0b8;
+      margin-bottom: 6px;
+    }
+    /* 自定义滑动条样式 (全浏览器兼容) */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 10px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      background: #ff9a9e;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #ff7b9c;
+      border: 2px solid white;
+      cursor: pointer;
+      transition: 0.1s;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      background: #ff9a9e;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #ff7b9c;
+      border: 2px solid white;
+      cursor: pointer;
+    }
+    /* 音量滑条稍小 */
+    .volume-slider {
+      width: 90px;
+      height: 4px;
+    }
+    .volume-slider::-webkit-slider-thumb {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* 控制按钮组 */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      margin: 10px 0 20px;
+    }
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: none;
+      width: 60px;
+      height: 60px;
+      border-radius: 40px;
+      font-size: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.03);
+      transition: all 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ctrl-btn:active {
+      background: rgba(255, 255, 255, 0.15);
+      transform: scale(0.94);
+    }
+    .play-btn {
+      width: 74px;
+      height: 74px;
+      font-size: 40px;
+      background: linear-gradient(145deg, #ff758c, #ff7eb3);
+      box-shadow: 0 8px 20px #ff477e80, 0 0 0 1px rgba(255,255,240,0.2);
+    }
+
+    /* 音量行 */
+    .volume-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-bottom: 22px;
+      padding: 0 4px;
+    }
+    .volume-icon {
+      font-size: 22px;
+      opacity: 0.8;
+    }
+
+    /* 播放列表 */
+    .playlist-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      padding-left: 6px;
+      color: #d0d0e8;
+    }
+    .song-list {
+      list-style: none;
+      max-height: 240px;
+      overflow-y: auto;
+      border-radius: 20px;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 6px 4px;
+      scrollbar-width: thin;
+      scrollbar-color: #ff9a9e #2a2a3a;
+    }
+    .song-list::-webkit-scrollbar {
+      width: 4px;
+    }
+    .song-list::-webkit-scrollbar-thumb {
+      background: #ff9a9e;
+      border-radius: 10px;
+    }
+    .song-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      margin: 4px 0;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      cursor: pointer;
+      transition: 0.15s;
+      border: 1px solid transparent;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .song-item.active {
+      background: rgba(255, 120, 160, 0.25);
+      border: 1px solid #ff9aae60;
+    }
+    .item-index {
+      width: 32px;
+      font-size: 18px;
+      font-weight: 500;
+      color: #ffb8c9;
+    }
+    .item-info {
+      flex: 1;
+    }
+    .item-title {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .item-artist {
+      font-size: 13px;
+      color: #a9a9c5;
+    }
+    .playing-indicator {
+      margin-left: 8px;
+      font-size: 16px;
+    }
+
+    /* 底部提示（添加到主屏幕提示） */
+    .add-to-home-tip {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 12px;
+      opacity: 0.6;
+      color: #ccc;
+    }
+
+    /* 禁用状态 */
+    button:disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="music-app">
+  <!-- 头部 -->
+  <div class="app-header">
+    <span class="header-icon">🎶</span>
+    <h1>随心听</h1>
+    <span class="header-icon">🎧</span>
+  </div>
+
+  <!-- 封面区 (动态展示当前歌曲风格) -->
+  <div class="cover-art" id="coverArt">
+    <div class="cover-emoji" id="coverEmoji">🎵</div>
+    <div class="cover-text">NOW PLAYING</div>
+  </div>
+
+  <!-- 歌曲信息 -->
+  <div class="song-info">
+    <div class="song-title" id="songTitle">SoundHelix Song 1</div>
+    <div class="song-artist" id="songArtist">SoundHelix · 氛围电子</div>
+  </div>
+
+  <!-- 进度条 -->
+  <div class="progress-container">
+    <div class="time-row">
+      <span id="currentTime">0:00</span>
+      <span id="durationTime">0:00</span>
+    </div>
+    <input type="range" id="progressBar" min="0" max="100" step="0.1" value="0">
+  </div>
+
+  <!-- 主要控制按钮 -->
+  <div class="controls">
+    <button class="ctrl-btn" id="prevBtn" aria-label="上一首">⏮️</button>
+    <button class="ctrl-btn play-btn" id="playPauseBtn" aria-label="播放">▶️</button>
+    <button class="ctrl-btn" id="nextBtn" aria-label="下一首">⏭️</button>
+  </div>
+
+  <!-- 音量控制 -->
+  <div class="volume-row">
+    <span class="volume-icon" id="volumeIcon">🔊</span>
+    <input type="range" id="volumeSlider" class="volume-slider" min="0" max="1" step="0.01" value="0.8">
+  </div>
+
+  <!-- 播放列表 -->
+  <div class="playlist-title">📋 播放列表 · 点击切歌</div>
+  <ul class="song-list" id="playlistContainer">
+    <!-- 动态用JS生成 -->
+  </ul>
+
+  <!-- 添加主屏幕小提示（友好） -->
+  <div class="add-to-home-tip">
+    ⚡ 分享 → 添加到主屏幕 · 像原生App一样使用
+  </div>
+</div>
+
+<script>
+  (function(){
+    "use strict";
+
+    // ---------- 歌曲库 (使用免版权的测试音频，来自SoundHelix，可放心用于演示) ----------
+    const playlist = [
+      {
+        title: "电子脉冲 · 序",
+        artist: "SoundHelix · 电子",
+        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+        emoji: "🎛️"
+      },
+      {
+        title: "律动节拍 · 中",
+        artist: "SoundHelix · 轻快",
+        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
+        emoji: "🥁"
+      },
+      {
+        title: "氛围回响 · 深",
+        artist: "SoundHelix · 氛围",
+        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
+        emoji: "🌌"
+      }
+    ];
+
+    // ---------- DOM 元素 ----------
+    const audio = new Audio();
+    let currentIndex = 0;
+    let isPlaying = false;
+
+    // UI元素
+    const coverEmoji = document.getElementById('coverEmoji');
+    const songTitle = document.getElementById('songTitle');
+    const songArtist = document.getElementById('songArtist');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const progressBar = document.getElementById('progressBar');
+    const currentTimeSpan = document.getElementById('currentTime');
+    const durationTimeSpan = document.getElementById('durationTime');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeIcon = document.getElementById('volumeIcon');
+    const playlistContainer = document.getElementById('playlistContainer');
+
+    // 辅助函数：格式化时间 (秒 → mm:ss)
+    function formatTime(seconds) {
+      if (isNaN(seconds) || seconds < 0) return '0:00';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    }
+
+    // 更新播放列表UI，高亮当前歌曲
+    function renderPlaylist() {
+      let html = '';
+      playlist.forEach((song, idx) => {
+        const isActive = (idx === currentIndex);
+        html += `
+          <li class="song-item ${isActive ? 'active' : ''}" data-index="${idx}">
+            <span class="item-index">${idx + 1}</span>
+            <div class="item-info">
+              <div class="item-title">${song.title}</div>
+              <div class="item-artist">${song.artist}</div>
+            </div>
+            ${isActive ? '<span class="playing-indicator">🎧</span>' : ''}
+          </li>
+        `;
+      });
+      playlistContainer.innerHTML = html;
+      
+      // 绑定点击事件：切换歌曲
+      document.querySelectorAll('.song-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          const index = parseInt(item.getAttribute('data-index'), 10);
+          if (!isNaN(index) && index !== currentIndex) {
+            currentIndex = index;
+            loadSong(currentIndex);
+            // 自动播放 (用户手势触发)
+            audio.play().then(() => {
+              isPlaying = true;
+              updatePlayPauseIcon();
+            }).catch(err => {
+              console.warn('播放被阻止，点击播放按钮即可:', err);
+              isPlaying = false;
+              updatePlayPauseIcon();
+            });
+            renderPlaylist();
+          } else if (index === currentIndex) {
+            // 如果点击正在播放的歌曲，则切换播放/暂停
+            togglePlayPause();
+          }
+        });
+      });
+    }
+
+    // 加载指定索引的歌曲
+    function loadSong(index) {
+      const song = playlist[index];
+      if (!song) return;
+      
+      // 更新界面文字
+      songTitle.textContent = song.title;
+      songArtist.textContent = song.artist;
+      coverEmoji.textContent = song.emoji || '🎵';
+      
+      // 更换音频源
+      audio.src = song.src;
+      audio.load();
+      
+      // 重置进度条
+      progressBar.value = 0;
+      currentTimeSpan.textContent = '0:00';
+      durationTimeSpan.textContent = '0:00';
+      
+      // 音量保持之前设置 (已经通过volumeSlider同步)
+      
+      // 如果之前是播放状态，加载后尝试自动播放 (但受浏览器策略限制，需要用户手势)
+      if (isPlaying) {
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {
+            // 如果自动播放失败，更新按钮状态
+            isPlaying = false;
+            updatePlayPauseIcon();
+          });
+        }
+      }
+      
+      renderPlaylist(); // 高亮更新
+    }
+
+    // 播放/暂停切换
+    function togglePlayPause() {
+      if (!audio.src) {
+        // 如果没有加载歌曲，加载第一首
+        if (playlist.length > 0) {
+          currentIndex = 0;
+          loadSong(currentIndex);
+        }
+      }
+      
+      if (isPlaying) {
+        audio.pause();
+        isPlaying = false;
+      } else {
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise.then(() => {
+            isPlaying = true;
+            updatePlayPauseIcon();
+          }).catch(err => {
+            console.warn('播放失败:', err);
+            isPlaying = false;
+            updatePlayPauseIcon();
+          });
+          return; // 避免重复更新
+        }
+      }
+      updatePlayPauseIcon();
+    }
+
+    function updatePlayPauseIcon() {
+      playPauseBtn.textContent = isPlaying ? '⏸️' : '▶️';
+    }
+
+    // 上一首/下一首
+    function prevSong() {
+      if (playlist.length === 0) return;
+      currentIndex = (currentIndex - 1 + playlist.length) % playlist.length;
+      loadSong(currentIndex);
+      if (isPlaying) {
+        audio.play().catch(() => { isPlaying = false; updatePlayPauseIcon(); });
+      }
+      renderPlaylist();
+    }
+
+    function nextSong() {
+      if (playlist.length === 0) return;
+      currentIndex = (currentIndex + 1) % playlist.length;
+      loadSong(currentIndex);
+      if (isPlaying) {
+        audio.play().catch(() => { isPlaying = false; updatePlayPauseIcon(); });
+      }
+      renderPlaylist();
+    }
+
+    // 更新进度条与时间显示
+    function updateProgress() {
+      if (audio.duration) {
+        const current = audio.currentTime;
+        const duration = audio.duration;
+        progressBar.value = (current / duration) * 100;
+        currentTimeSpan.textContent = formatTime(current);
+        durationTimeSpan.textContent = formatTime(duration);
+      }
+    }
+
+    // 拖动进度条
+    function seekAudio(e) {
+      if (!audio.duration) return;
+      const percent = parseFloat(e.target.value);
+      const seekTime = (percent / 100) * audio.duration;
+      audio.currentTime = seekTime;
+    }
+
+    // 音量控制
+    function updateVolume() {
+      const vol = parseFloat(volumeSlider.value);
+      audio.volume = vol;
+      // 更新音量图标
+      if (vol === 0) volumeIcon.textContent = '🔇';
+      else if (vol < 0.4) volumeIcon.textContent = '🔈';
+      else if (vol < 0.7) volumeIcon.textContent = '🔉';
+      else volumeIcon.textContent = '🔊';
+    }
+
+    // ---------- 事件绑定 ----------
+    // 音频事件
+    audio.addEventListener('loadedmetadata', () => {
+      durationTimeSpan.textContent = formatTime(audio.duration);
+      progressBar.max = 100;
+      updateProgress();
+    });
+    
+    audio.addEventListener('timeupdate', updateProgress);
+    
+    audio.addEventListener('ended', () => {
+      // 自动播放下一首
+      nextSong();
+    });
+    
+    audio.addEventListener('play', () => {
+      isPlaying = true;
+      updatePlayPauseIcon();
+    });
+    
+    audio.addEventListener('pause', () => {
+      isPlaying = false;
+      updatePlayPauseIcon();
+    });
+    
+    audio.addEventListener('error', (e) => {
+      console.warn('音频加载出错，可尝试刷新或检查网络', e);
+      alert('歌曲加载失败，请稍后重试或检查网络。');
+      // 如果出错，暂停状态
+      isPlaying = false;
+      updatePlayPauseIcon();
+    });
+
+    // 按钮事件
+    playPauseBtn.addEventListener('click', togglePlayPause);
+    prevBtn.addEventListener('click', prevSong);
+    nextBtn.addEventListener('click', nextSong);
+    
+    // 进度条事件
+    progressBar.addEventListener('input', seekAudio);
+    progressBar.addEventListener('change', seekAudio); // 确保移动端也好用
+    
+    // 音量
+    volumeSlider.addEventListener('input', updateVolume);
+    
+    // 初始化音量
+    audio.volume = 0.8;
+    volumeSlider.value = 0.8;
+    updateVolume();
+
+    // 额外触摸优化：防止按钮点击时出现半透明层
+    const allButtons = document.querySelectorAll('button');
+    allButtons.forEach(btn => {
+      btn.addEventListener('touchstart', (e) => {
+        // 只是为了提升响应，无额外逻辑
+      }, { passive: true });
+    });
+
+    // 初始化：加载第一首歌，但不自动播放（符合浏览器策略）
+    if (playlist.length > 0) {
+      currentIndex = 0;
+      loadSong(currentIndex);
+      isPlaying = false;
+      updatePlayPauseIcon();
+      renderPlaylist();
+    }
+
+    // 处理音频加载后可能的总时长显示
+    // (loadedmetadata 已经处理)
+
+    // 当用户点击歌曲列表时，如果切换成功，渲染高亮
+    // (已在renderPlaylist绑定)
+
+    // 监听音量变化同时更新图标(已做)
+    
+    // 适应移动端：阻止双指缩放页面 (已经通过meta禁止缩放)
+    // 额外：当audio播放时如果遇到中断，不做特殊处理
+
+    // 演示：若音频无法加载，可显示备选提示
+    // 友好的控制台提示
+    console.log('🎵 听歌App已启动！点击播放按钮开始享受音乐。\n如果歌曲加载慢，请耐心等待（海外测试音频）');
+  })();
+</script>
+
+<!-- 为了保证极致兼容，再补充一个很小的手动处理：对于不支持backdrop-filter的浏览器也没关系 -->
+</body>
+</html>
